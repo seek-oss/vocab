@@ -1,5 +1,11 @@
 # @vocab/vite
 
+## 1.1.0
+
+### Minor Changes
+
+- [#448](https://github.com/seek-oss/vocab/pull/448) [`90084a4`](https://github.com/seek-oss/vocab/commit/90084a4250e1cb81cf4cb226ae5b075e3da3b6e4) Thanks [@askoufis](https://github.com/askoufis)! - Tree-shake unused translations from language chunks
+
 ## 1.0.8
 
 ### Patch Changes
