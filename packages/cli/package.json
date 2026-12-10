@@ -1,6 +1,6 @@
 {
   "name": "@vocab/cli",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "A CLI for generating typed Vocab translations and interacting with 3rd-party localization services",
   "repository": {
     "type": "git",

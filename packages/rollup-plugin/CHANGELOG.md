@@ -1,5 +1,12 @@
 # @vocab/rollup-plugin
 
+## 0.1.13
+
+### Patch Changes
+
+- Updated dependencies [[`9861cdb`](https://github.com/seek-oss/vocab/commit/9861cdbd70fa78560fa6c0768ae6dd8069c2662a)]:
+  - @vocab/core@1.9.1
+
 ## 0.1.12
 
 ### Patch Changes
