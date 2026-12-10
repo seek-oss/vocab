@@ -1,7 +1,7 @@
 import pc from 'picocolors';
-import debug from 'debug';
+import { createDebug } from 'obug';
 
-export const trace = debug(`vocab:phrase`);
+export const trace = createDebug(`vocab:phrase`);
 
 export const log = (...params: unknown[]) => {
   // eslint-disable-next-line no-console
