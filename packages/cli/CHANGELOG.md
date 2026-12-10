@@ -1,5 +1,13 @@
 # @vocab/cli
 
+## 2.3.1
+
+### Patch Changes
+
+- Updated dependencies [[`9861cdb`](https://github.com/seek-oss/vocab/commit/9861cdbd70fa78560fa6c0768ae6dd8069c2662a)]:
+  - @vocab/core@1.9.1
+  - @vocab/phrase@2.2.6
+
 ## 2.3.0
 
 ### Minor Changes
