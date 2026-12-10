@@ -43,17 +43,16 @@
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "^3.0.0",
     "chokidar": "^5.0.0",
-    "debug": "^4.3.1",
     "empathic": "^2.1.0",
     "fastest-validator": "^1.9.0",
     "intl-messageformat": "^12.0.0",
+    "obug": "^3.0.0",
     "picocolors": "^1.0.0",
     "picomatch": "^4.0.4",
     "prettier": "^3.9.6",
     "tinyglobby": "^0.2.15"
   },
   "devDependencies": {
-    "@types/debug": "^4.1.5",
     "@types/picomatch": "^4.0.2",
     "fs-fixture": "^2.11.0"
   },

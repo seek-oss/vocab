@@ -1,3 +1,3 @@
-import debug from 'debug';
+import { createDebug } from 'obug';
 
-export const trace = debug(`vocab:core`);
+export const trace = createDebug(`vocab:core`);
