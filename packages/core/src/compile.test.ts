@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest';
-import { createFixture } from 'fs-fixture';
+import { afterEach, describe, it } from 'vitest';
+import { createFixture, type FsFixture } from 'fs-fixture';
 import { compile, isWatchPathIgnored } from './compile';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -299,60 +299,66 @@ describe.concurrent('compile', { retry: 2 }, () => {
       await stopWatching?.();
     });
   });
+});
 
-  describe('with additionalRoots', () => {
-    it('should compile and watch translations in additionalRoots', async ({
-      expect,
-    }) => {
-      await using fixture = await createVocabFixture({
-        'apps/web/src/App.vocab/translations.json': JSON.stringify({
-          greeting: { message: 'Hello' },
-        }),
-        'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
-          heading: { message: 'Something went wrong' },
-        }),
-      });
+describe('compile with additionalRoots', { retry: 2 }, () => {
+  let fixture: FsFixture | undefined;
+  let stopWatching: (() => Promise<void>) | undefined;
 
-      const stopWatching = await compile(
-        { watch: true },
-        {
-          ...baseConfig,
-          projectRoot: join(fixture.path, 'apps/web'),
-          additionalRoots: ['../../packages/ui'],
-        },
-      );
-      await wait(500);
+  afterEach(async () => {
+    await stopWatching?.();
+    stopWatching = undefined;
+    await fixture?.rm();
+    fixture = undefined;
+  });
 
-      try {
-        const appIndex = await fixture.readFile(
-          'apps/web/src/App.vocab/index.ts',
-          'utf-8',
-        );
-        const pkgIndex = await fixture.readFile(
-          'packages/ui/src/Error.vocab/index.ts',
-          'utf-8',
-        );
-
-        expect(appIndex).toContain('Hello');
-        expect(pkgIndex).toContain('Something went wrong');
-
-        await fixture.writeFile(
-          'packages/ui/src/Error.vocab/translations.json',
-          JSON.stringify({
-            heading: { message: 'Updated error heading' },
-          }),
-        );
-        await wait(500);
-
-        const updatedPkgIndex = await fixture.readFile(
-          'packages/ui/src/Error.vocab/index.ts',
-          'utf-8',
-        );
-        expect(updatedPkgIndex).toContain('Updated error heading');
-      } finally {
-        await stopWatching?.();
-      }
+  it('should compile and watch translations in additionalRoots', async ({
+    expect,
+  }) => {
+    fixture = await createFixture({
+      'apps/web/src/App.vocab/translations.json': JSON.stringify({
+        greeting: { message: 'Hello' },
+      }),
+      'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
+        heading: { message: 'Something went wrong' },
+      }),
     });
+
+    stopWatching = await compile(
+      { watch: true },
+      {
+        ...baseConfig,
+        projectRoot: join(fixture.path, 'apps/web'),
+        additionalRoots: ['../../packages/ui'],
+      },
+    );
+    await wait(500);
+
+    const appIndex = await fixture.readFile(
+      'apps/web/src/App.vocab/index.ts',
+      'utf-8',
+    );
+    const pkgIndex = await fixture.readFile(
+      'packages/ui/src/Error.vocab/index.ts',
+      'utf-8',
+    );
+
+    expect(appIndex).toContain('Hello');
+    expect(pkgIndex).toContain('Something went wrong');
+
+    await fixture.writeFile(
+      'packages/ui/src/Error.vocab/translations.json',
+      JSON.stringify({
+        heading: { message: 'Updated error heading' },
+      }),
+    );
+    await wait(500);
+
+    const updatedPkgIndex = await fixture.readFile(
+      'packages/ui/src/Error.vocab/index.ts',
+      'utf-8',
+    );
+    expect(updatedPkgIndex).toContain('Updated error heading');
   });
 });
 

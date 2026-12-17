@@ -1,5 +1,5 @@
 import path from 'path';
-import { createFixture } from 'fs-fixture';
+import { createFixture, type FsFixture } from 'fs-fixture';
 import { vi } from 'vitest';
 import type { LoadedTranslation, LanguageName } from '../types';
 import { findMissingKeys, validate } from './index';
@@ -69,10 +69,20 @@ test.each(testCases)(
 );
 
 describe('validate', () => {
-  it('validates additionalRoots and detects missing keys in them', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
+  let fixture: FsFixture | undefined;
 
-    const fixture = await createFixture({
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(async () => {
+    await fixture?.rm();
+    fixture = undefined;
+    vi.restoreAllMocks();
+  });
+
+  it('validates additionalRoots and detects missing keys in them', async () => {
+    fixture = await createFixture({
       'apps/web/src/App.vocab/translations.json': JSON.stringify({
         greeting: { message: 'Hello' },
       }),
@@ -85,25 +95,18 @@ describe('validate', () => {
       'packages/ui/src/Error.vocab/fr.translations.json': JSON.stringify({}),
     });
 
-    try {
-      const valid = await validate({
-        projectRoot: path.join(fixture.path, 'apps/web'),
-        additionalRoots: ['../../packages/ui'],
-        devLanguage: 'en',
-        languages: [{ name: 'en' }, { name: 'fr' }],
-      });
+    const valid = await validate({
+      projectRoot: path.join(fixture.path, 'apps/web'),
+      additionalRoots: ['../../packages/ui'],
+      devLanguage: 'en',
+      languages: [{ name: 'en' }, { name: 'fr' }],
+    });
 
-      expect(valid).toBe(false);
-    } finally {
-      await fixture.rm();
-      vi.restoreAllMocks();
-    }
+    expect(valid).toBe(false);
   });
 
   it('skips node_modules when includeNodeModules is false while still validating additionalRoots', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-
-    const fixture = await createFixture({
+    fixture = await createFixture({
       'apps/web/src/App.vocab/translations.json': JSON.stringify({
         greeting: { message: 'Hello' },
       }),
@@ -122,19 +125,14 @@ describe('validate', () => {
       }),
     });
 
-    try {
-      const config = {
-        projectRoot: path.join(fixture.path, 'apps/web'),
-        additionalRoots: ['../../packages/ui'],
-        devLanguage: 'en',
-        languages: [{ name: 'en' }, { name: 'fr' }],
-      };
+    const config = {
+      projectRoot: path.join(fixture.path, 'apps/web'),
+      additionalRoots: ['../../packages/ui'],
+      devLanguage: 'en',
+      languages: [{ name: 'en' }, { name: 'fr' }],
+    };
 
-      expect(await validate(config)).toBe(false);
-      expect(await validate(config, { includeNodeModules: false })).toBe(true);
-    } finally {
-      await fixture.rm();
-      vi.restoreAllMocks();
-    }
+    expect(await validate(config)).toBe(false);
+    expect(await validate(config, { includeNodeModules: false })).toBe(true);
   });
 });
