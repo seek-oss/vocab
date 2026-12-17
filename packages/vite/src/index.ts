@@ -5,7 +5,10 @@ import {
   getDevLanguageFileFromTsFile,
 } from '@vocab/core';
 
-import { transformVocabFile } from './transform-vocab-file';
+import {
+  transformVocabFile,
+  transformVocabFileSync,
+} from './transform-vocab-file';
 import {
   type MessagesByModuleId,
   renderPreloadModule,
@@ -32,6 +35,11 @@ const getPreloadLanguage = (id: string) =>
 const getLanguageNames = ({ languages, generatedLanguages = [] }: UserConfig) =>
   [...languages, ...generatedLanguages].map(({ name }) => name);
 
+const isClientEnvironment = (environment: {
+  name: string;
+  config?: { consumer?: 'client' | 'server' };
+}) => (environment.config?.consumer ?? environment.name) === 'client';
+
 export const vitePluginVocab = ({
   vocabConfig,
 }: VocabPluginOptions): VitePlugin => {
@@ -52,10 +60,11 @@ export const vitePluginVocab = ({
     configResolved(config) {
       projectRoot = config.root;
     },
-    applyToEnvironment(env) {
-      return env.name === 'client';
-    },
     buildStart() {
+      if (!isClientEnvironment(this.environment)) {
+        return;
+      }
+
       messagesByLang.clear();
       preloadReferencesByLang.clear();
 
@@ -74,9 +83,17 @@ export const vitePluginVocab = ({
       }
     },
     resolveId(id) {
+      if (!isClientEnvironment(this.environment)) {
+        return null;
+      }
+
       return getPreloadLanguage(id) ? `${virtualModulePrefix}${id}` : null;
     },
     load(id) {
+      if (!isClientEnvironment(this.environment)) {
+        return;
+      }
+
       const lang = getPreloadLanguage(id.slice(virtualModulePrefix.length));
       if (!lang) {
         return;
@@ -94,6 +111,23 @@ export const vitePluginVocab = ({
     async transform(code, id) {
       if (!compiledVocabFileFilter.test(id)) {
         return;
+      }
+
+      if (!isClientEnvironment(this.environment)) {
+        const transformedCode = await transformVocabFileSync(
+          code,
+          id,
+          vocabConfig,
+        );
+
+        if (!transformedCode) {
+          return;
+        }
+
+        return {
+          code: transformedCode,
+          map: null,
+        };
       }
 
       const getPreloadReference = (language: string) => {
@@ -123,6 +157,10 @@ export const vitePluginVocab = ({
       };
     },
     renderChunk(_code, chunk, _options, meta) {
+      if (!isClientEnvironment(this.environment)) {
+        return;
+      }
+
       const id = chunk.facadeModuleId;
       if (!id?.startsWith(virtualModulePrefix)) {
         return;
