@@ -45,6 +45,11 @@ const schema = {
   },
   translationsDirectorySuffix: { type: 'string', optional: true },
   projectRoot: { type: 'string', optional: true },
+  additionalRoots: {
+    type: 'array',
+    items: 'string',
+    optional: true,
+  },
   ignore: {
     type: 'array',
     items: 'string',

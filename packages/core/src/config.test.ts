@@ -85,6 +85,27 @@ describe('validateConfig', () => {
       }),
     ).toThrow(expect.objectContaining({ code: 'InvalidExtends' }));
   });
+
+  it('should allow valid additionalRoots', () => {
+    expect(() =>
+      validateConfig({
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+        additionalRoots: ['../packages/ui'],
+      }),
+    ).not.toThrow();
+  });
+
+  it('should throw an error when additionalRoots is not an array of strings', () => {
+    expect(() =>
+      validateConfig({
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+        // @ts-expect-error Testing invalid runtime config
+        additionalRoots: [123],
+      }),
+    ).toThrow(expect.objectContaining({ code: 'InvalidStructure' }));
+  });
 });
 
 describe('resolveConfig', () => {

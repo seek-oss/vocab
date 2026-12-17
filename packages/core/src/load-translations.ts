@@ -380,15 +380,34 @@ export async function loadAllTranslations(
   }: { fallbacks: Fallback; includeNodeModules: boolean; withTags?: boolean },
   config: UserConfig,
 ): Promise<LoadedTranslation[]> {
-  const { projectRoot, ignore = [] } = config;
+  const { projectRoot, additionalRoots = [], ignore = [] } = config;
+  const primaryRoot = projectRoot || process.cwd();
+  const devFileGlob = getDevTranslationFileGlob(config);
 
-  const translationFiles = await glob(getDevTranslationFileGlob(config), {
-    ignore: includeNodeModules ? ignore : [...ignore, '**/node_modules/**'],
-    dot: true,
-    absolute: true,
-    cwd: projectRoot,
-    expandDirectories: false,
-  });
+  const seenRoots = new Set<string>([path.resolve(primaryRoot)]);
+  const roots = [{ dir: primaryRoot, includeNodeModules }];
+
+  for (const root of additionalRoots) {
+    const resolvedRoot = path.resolve(primaryRoot, root);
+    if (!seenRoots.has(resolvedRoot)) {
+      seenRoots.add(resolvedRoot);
+      roots.push({ dir: resolvedRoot, includeNodeModules: false });
+    }
+  }
+
+  const translationFiles: string[] = [];
+  for (const root of roots) {
+    const rootFiles = await glob(devFileGlob, {
+      ignore: root.includeNodeModules
+        ? ignore
+        : [...ignore, '**/node_modules/**'],
+      dot: true,
+      absolute: true,
+      cwd: root.dir,
+      expandDirectories: false,
+    });
+    translationFiles.push(...rootFiles);
+  }
 
   trace(`Found ${translationFiles.length} translation files`);
 

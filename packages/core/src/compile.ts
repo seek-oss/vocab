@@ -257,6 +257,10 @@ export function isWatchPathIgnored(
 
 export async function watch(config: UserConfig) {
   const cwd = config.projectRoot || process.cwd();
+  const roots = [
+    cwd,
+    ...(config.additionalRoots || []).map((root) => path.resolve(cwd, root)),
+  ];
 
   const ignorePatterns = [
     ...(config.ignore || []),
@@ -268,7 +272,7 @@ export async function watch(config: UserConfig) {
     isWatchPathIgnored(pathToCheck, ignorePatterns);
 
   const chokidar = await import('chokidar');
-  const watcher = chokidar.watch(cwd, {
+  const watcher = chokidar.watch(roots, {
     ignored: ignoredFunction,
     ignoreInitial: true,
   });

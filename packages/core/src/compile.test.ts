@@ -299,6 +299,61 @@ describe.concurrent('compile', { retry: 2 }, () => {
       await stopWatching?.();
     });
   });
+
+  describe('with additionalRoots', () => {
+    it('should compile and watch translations in additionalRoots', async ({
+      expect,
+    }) => {
+      await using fixture = await createVocabFixture({
+        'apps/web/src/App.vocab/translations.json': JSON.stringify({
+          greeting: { message: 'Hello' },
+        }),
+        'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
+          heading: { message: 'Something went wrong' },
+        }),
+      });
+
+      const stopWatching = await compile(
+        { watch: true },
+        {
+          ...baseConfig,
+          projectRoot: join(fixture.path, 'apps/web'),
+          additionalRoots: ['../../packages/ui'],
+        },
+      );
+      await wait(500);
+
+      try {
+        const appIndex = await fixture.readFile(
+          'apps/web/src/App.vocab/index.ts',
+          'utf-8',
+        );
+        const pkgIndex = await fixture.readFile(
+          'packages/ui/src/Error.vocab/index.ts',
+          'utf-8',
+        );
+
+        expect(appIndex).toContain('Hello');
+        expect(pkgIndex).toContain('Something went wrong');
+
+        await fixture.writeFile(
+          'packages/ui/src/Error.vocab/translations.json',
+          JSON.stringify({
+            heading: { message: 'Updated error heading' },
+          }),
+        );
+        await wait(500);
+
+        const updatedPkgIndex = await fixture.readFile(
+          'packages/ui/src/Error.vocab/index.ts',
+          'utf-8',
+        );
+        expect(updatedPkgIndex).toContain('Updated error heading');
+      } finally {
+        await stopWatching?.();
+      }
+    });
+  });
 });
 
 describe('isWatchPathIgnored', () => {

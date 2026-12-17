@@ -137,6 +137,10 @@ export interface UserConfig {
    */
   projectRoot?: string;
   /**
+   * Additional root directories to compile and validate translations from
+   */
+  additionalRoots?: string[];
+  /**
    * The language used in translations.json
    */
   devLanguage: LanguageName;
