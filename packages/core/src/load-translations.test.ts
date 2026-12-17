@@ -6,7 +6,7 @@ import {
   loadTranslation,
   mergeWithDevLanguageTranslation,
 } from './load-translations';
-import { createFixture } from 'fs-fixture';
+import { createFixture, type FsFixture } from 'fs-fixture';
 import path from 'path';
 
 describe('mergeWithDevLanguage', () => {
@@ -353,8 +353,15 @@ describe('loadTranslation', () => {
 });
 
 describe('loadAllTranslations', () => {
+  let fixture: FsFixture | undefined;
+
+  afterEach(async () => {
+    await fixture?.rm();
+    fixture = undefined;
+  });
+
   it('deduplicates multiple symlinks pointing to the same translation file', async () => {
-    const fixture = await createFixture({
+    fixture = await createFixture({
       'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
         heading: { message: 'Something went wrong', globalKey: 'errorHeading' },
       }),
@@ -364,47 +371,39 @@ describe('loadAllTranslations', () => {
         symlink('../../../packages/ui'),
     });
 
-    try {
-      const translations = await loadAllTranslations(
-        { fallbacks: 'valid', includeNodeModules: true },
-        {
-          projectRoot: path.join(fixture.path, 'apps/web'),
-          devLanguage: 'en',
-          languages: [{ name: 'en' }],
-        },
-      );
+    const translations = await loadAllTranslations(
+      { fallbacks: 'valid', includeNodeModules: true },
+      {
+        projectRoot: path.join(fixture.path, 'apps/web'),
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+      },
+    );
 
-      expect(translations).toHaveLength(1);
-      expect(translations[0].keys).toEqual(['heading']);
-    } finally {
-      await fixture.rm();
-    }
+    expect(translations).toHaveLength(1);
+    expect(translations[0].keys).toEqual(['heading']);
   });
 
   it('prefers the source path over a node_modules symlink to the same file', async () => {
-    const fixture = await createFixture({
+    fixture = await createFixture({
       'src/App.vocab/translations.json': JSON.stringify({
         greeting: { message: 'Hello' },
       }),
       'node_modules/self-pkg': ({ symlink }) => symlink('..'),
     });
 
-    try {
-      const translations = await loadAllTranslations(
-        { fallbacks: 'valid', includeNodeModules: true },
-        {
-          projectRoot: fixture.path,
-          devLanguage: 'en',
-          languages: [{ name: 'en' }],
-        },
-      );
+    const translations = await loadAllTranslations(
+      { fallbacks: 'valid', includeNodeModules: true },
+      {
+        projectRoot: fixture.path,
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+      },
+    );
 
-      expect(translations).toHaveLength(1);
-      expect(translations[0].relativePath).toBe(
-        path.join('src', 'App.vocab', 'translations.json'),
-      );
-    } finally {
-      await fixture.rm();
-    }
+    expect(translations).toHaveLength(1);
+    expect(translations[0].relativePath).toBe(
+      path.join('src', 'App.vocab', 'translations.json'),
+    );
   });
 });
