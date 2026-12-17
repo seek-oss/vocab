@@ -1,5 +1,5 @@
 export { compile, watch } from './compile';
-export { validate, type ValidateOptions } from './validate';
+export { validate } from './validate';
 export { resolveConfig, resolveConfigSync, validateConfig } from './config';
 export {
   getAltLanguages,

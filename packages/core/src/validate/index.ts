@@ -42,16 +42,12 @@ export function findMissingKeys(
   return [valid, result] as const;
 }
 
-export interface ValidateOptions {
-  includeNodeModules?: boolean;
-}
-
-export async function validate(
-  config: UserConfig,
-  { includeNodeModules = true }: ValidateOptions = {},
-) {
+export async function validate(config: UserConfig) {
   const allTranslations = await loadAllTranslations(
-    { fallbacks: 'valid', includeNodeModules },
+    {
+      fallbacks: 'valid',
+      includeNodeModules: config.validate?.includeNodeModules ?? true,
+    },
     config,
   );
 

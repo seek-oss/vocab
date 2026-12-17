@@ -106,6 +106,38 @@ describe('validateConfig', () => {
       }),
     ).toThrow(expect.objectContaining({ code: 'InvalidStructure' }));
   });
+
+  it('should allow valid validate config', () => {
+    expect(() =>
+      validateConfig({
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+        validate: { includeNodeModules: false },
+      }),
+    ).not.toThrow();
+  });
+
+  it('should throw an error when validate.includeNodeModules is not a boolean', () => {
+    expect(() =>
+      validateConfig({
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+        // @ts-expect-error Testing invalid runtime config
+        validate: { includeNodeModules: 'false' },
+      }),
+    ).toThrow(expect.objectContaining({ code: 'InvalidStructure' }));
+  });
+
+  it('should throw an error when validate contains unknown keys', () => {
+    expect(() =>
+      validateConfig({
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+        // @ts-expect-error Testing invalid runtime config
+        validate: { unknownOption: true },
+      }),
+    ).toThrow(expect.objectContaining({ code: 'InvalidStructure' }));
+  });
 });
 
 describe('resolveConfig', () => {

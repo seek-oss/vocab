@@ -131,6 +131,14 @@ export interface GeneratedLanguageTarget {
   generator: MessageGenerator;
 }
 
+export interface ValidateConfig {
+  /**
+   * Whether to include translations inside `node_modules` during validation.
+   * Defaults to `true`.
+   */
+  includeNodeModules?: boolean;
+}
+
 export interface UserConfig {
   /**
    * The root directory to compile and validate translations
@@ -160,6 +168,10 @@ export interface UserConfig {
    * An array of glob paths to ignore from compilation and validation
    */
   ignore?: string[];
+  /**
+   * Options specific to translation validation
+   */
+  validate?: ValidateConfig;
 }
 
 export type Tags = string[];

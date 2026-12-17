@@ -133,6 +133,8 @@ describe('validate', () => {
     };
 
     expect(await validate(config)).toBe(false);
-    expect(await validate(config, { includeNodeModules: false })).toBe(true);
+    expect(
+      await validate({ ...config, validate: { includeNodeModules: false } }),
+    ).toBe(true);
   });
 });
