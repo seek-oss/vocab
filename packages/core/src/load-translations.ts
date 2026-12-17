@@ -181,9 +181,7 @@ function getTranslationsFromFile(
   const includeTags = !isAltLanguage && withTags;
   const validKeys: TranslationsByKey = {};
 
-  for (const [translationKey, { tags, ...translation }] of Object.entries(
-    keys,
-  )) {
+  for (const [translationKey, translation] of Object.entries(keys)) {
     if (typeof translation === 'string') {
       printValidationError(
         `Found string for a translation "${translationKey}" in ${filePath}. Translation must be an object of the format {message: string}.`,
@@ -198,7 +196,10 @@ function getTranslationsFromFile(
       continue;
     }
 
-    if (!translation.message || typeof translation.message !== 'string') {
+    // Only destructure once the value is known to be an object
+    const { tags, ...rest } = translation;
+
+    if (!rest.message || typeof rest.message !== 'string') {
       printValidationError(
         `No message found for translation "${translationKey}" in ${filePath}. Translation must be an object of the format {message: string}.`,
       );
@@ -206,7 +207,7 @@ function getTranslationsFromFile(
     }
 
     validKeys[translationKey] = {
-      ...translation,
+      ...rest,
       tags: includeTags ? tags : undefined,
     };
   }
