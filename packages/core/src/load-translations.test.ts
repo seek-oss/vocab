@@ -6,6 +6,7 @@ import {
   mergeWithDevLanguageTranslation,
 } from './load-translations';
 import path from 'path';
+import { createFixture } from 'fs-fixture';
 
 describe('mergeWithDevLanguage', () => {
   const key = 'Hello';
@@ -347,5 +348,77 @@ describe('loadTranslation', () => {
         `);
       });
     });
+  });
+});
+
+describe('invalid translation entries', () => {
+  const userConfig = {
+    devLanguage: 'en',
+    languages: [{ name: 'en' }, { name: 'fr' }],
+  };
+
+  it('should skip null and string entries in the dev language file instead of throwing', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const fixture = await createFixture({
+      'translations.json': JSON.stringify({
+        Hello: { message: 'Hello' },
+        Empty: null,
+        Plain: 'Just a string',
+      }),
+    });
+
+    try {
+      const translations = loadTranslation(
+        {
+          filePath: path.join(fixture.path, 'translations.json'),
+          fallbacks: 'none',
+        },
+        { ...userConfig, languages: [{ name: 'en' }] },
+      );
+
+      expect(translations.keys).toEqual(['Hello']);
+      expect(consoleError).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.stringContaining('Found empty translation "Empty"'),
+      );
+      expect(consoleError).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.stringContaining('Found string for a translation "Plain"'),
+      );
+    } finally {
+      await fixture.rm();
+    }
+  });
+
+  it('should keep the valid entries of an alt language file that contains a null entry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fixture = await createFixture({
+      'translations.json': JSON.stringify({
+        Hello: { message: 'Hello' },
+        Goodbye: { message: 'Goodbye' },
+      }),
+      'fr.translations.json': JSON.stringify({
+        Hello: { message: 'Bonjour' },
+        Goodbye: null,
+      }),
+    });
+
+    try {
+      const translations = loadTranslation(
+        {
+          filePath: path.join(fixture.path, 'translations.json'),
+          fallbacks: 'none',
+        },
+        userConfig,
+      );
+
+      expect(translations.languages.fr).toEqual({
+        Hello: { message: 'Bonjour', description: undefined },
+      });
+    } finally {
+      await fixture.rm();
+    }
   });
 });
