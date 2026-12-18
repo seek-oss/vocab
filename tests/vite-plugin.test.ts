@@ -202,7 +202,7 @@ describe('vite plugin', () => {
     );
     await writeFile(
       join(tempDir.path, 'src/CjsPkg.vocab/index.cjs'),
-      `exports.default = { stale: 'STALE_CJS_VALUE' };`,
+      `Object.defineProperty(exports, '__esModule', { value: true });\nexports.default = { stale: 'STALE_CJS_VALUE' };`,
     );
     await writeFile(
       join(tempDir.path, 'src/entry-server.ts'),
@@ -225,6 +225,9 @@ describe('vite plugin', () => {
     expect(chunks).toHaveLength(1);
     expect(chunks[0].code).toContain('From CJS JSON');
     expect(chunks[0].code).not.toContain('STALE_CJS_VALUE');
+    expect(chunks[0].code).toContain('exports.default =');
+    expect(chunks[0].code).toContain('__esModule');
+    expect(chunks[0].code).not.toContain('exports.__esModule =');
   }, 60_000);
 
   it('should transform both client and SSR environments in a single Vite builder pass', async () => {

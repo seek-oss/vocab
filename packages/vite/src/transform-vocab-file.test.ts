@@ -94,9 +94,65 @@ describe('transformVocabFileSync', () => {
     expect(result).toBeDefined();
     expect(result).toContain("require('@vocab/core/runtime')");
     expect(result).toContain('exports.default = translations;');
+    expect(result).not.toContain('__esModule');
     expect(result).toContain(
       '"en": /*#__PURE__*/ createLanguage({"title":"Widget"})',
     );
+  });
+
+  it('preserves __esModule and default export when transforming a transpiled CJS vocab file', async () => {
+    await using tempDir = await createTempDir('vocab-vite-sync-');
+    const vocabDir = path.join(tempDir.path, 'Widget.vocab');
+    await mkdir(vocabDir, { recursive: true });
+    await writeFile(
+      path.join(vocabDir, 'translations.json'),
+      JSON.stringify({ title: { message: 'Widget' } }),
+    );
+
+    const indexFile = path.join(vocabDir, 'index.cjs');
+    const result = await transformVocabFileSync(
+      `Object.defineProperty(exports, '__esModule', { value: true });\nexports.default = {};`,
+      indexFile,
+      {
+        projectRoot: tempDir.path,
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+      },
+    );
+
+    expect(result).toBeDefined();
+    expect(result).toContain("require('@vocab/core/runtime')");
+    expect(result).toContain(
+      "Object.defineProperty(exports, '__esModule', { value: true });",
+    );
+    expect(result).toContain('exports.default = translations;');
+    expect(result).not.toContain('exports.__esModule = translations');
+  });
+
+  it('preserves module.exports when transforming a default-assigned CJS vocab file', async () => {
+    await using tempDir = await createTempDir('vocab-vite-sync-');
+    const vocabDir = path.join(tempDir.path, 'Widget.vocab');
+    await mkdir(vocabDir, { recursive: true });
+    await writeFile(
+      path.join(vocabDir, 'translations.json'),
+      JSON.stringify({ title: { message: 'Widget' } }),
+    );
+
+    const indexFile = path.join(vocabDir, 'index.cjs');
+    const result = await transformVocabFileSync(
+      'module.exports = {};',
+      indexFile,
+      {
+        projectRoot: tempDir.path,
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+      },
+    );
+
+    expect(result).toBeDefined();
+    expect(result).toContain("require('@vocab/core/runtime')");
+    expect(result).toContain('module.exports = translations;');
+    expect(result).not.toContain('exports.undefined');
   });
 
   it('returns undefined when translations.json does not exist', async () => {

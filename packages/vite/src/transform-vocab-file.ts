@@ -54,18 +54,24 @@ const wrapExports = async (
   // init needs to be called and waited upon
   await cjsModuleLexer.init();
 
-  const exportName = findExportNames(code, 'cjs')[0];
-  trace(`Found CJS export '${exportName}' in ${id}`);
+  const cjsExports = findExportNames(code, 'cjs');
+  const hasEsModuleFlag = cjsExports.includes('__esModule');
+  const exportName = cjsExports.find((name) => name !== '__esModule');
+  trace(`Found CJS export '${exportName ?? 'module.exports'}' in ${id}`);
 
   const runtimeImport =
     cjsImportStyle === 'require'
       ? `const { createLanguage, createTranslationFile } = require('${runtimeModule}');`
       : `import { createLanguage, createTranslationFile } from '${runtimeModule}';`;
 
+  const exportStatement = exportName
+    ? `${hasEsModuleFlag ? `Object.defineProperty(exports, '__esModule', { value: true });\n    ` : ''}exports.${exportName} = translations;`
+    : 'module.exports = translations;';
+
   return /* ts */ `
     ${runtimeImport}
     ${translations}
-    exports.${exportName} = translations;
+    ${exportStatement}
   `;
 };
 
