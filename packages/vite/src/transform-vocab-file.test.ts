@@ -6,17 +6,16 @@ import type { UserConfig } from '@vocab/core';
 
 import { transformVocabFileSync } from './transform-vocab-file';
 
+async function createTempDir(prefix: string) {
+  const dir = await mkdtemp(path.join(tmpdir(), prefix));
+
+  return {
+    path: dir,
+    [Symbol.asyncDispose]: () => rm(dir, { recursive: true, force: true }),
+  };
+}
+
 describe('transformVocabFileSync', () => {
-  let tempDir: string;
-
-  beforeEach(async () => {
-    tempDir = await mkdtemp(path.join(tmpdir(), 'vocab-vite-sync-'));
-  });
-
-  afterEach(async () => {
-    await rm(tempDir, { recursive: true, force: true });
-  });
-
   const baseConfig: UserConfig = {
     devLanguage: 'en',
     languages: [
@@ -36,7 +35,8 @@ describe('transformVocabFileSync', () => {
   };
 
   it('transforms an ESM vocab file into synchronous @vocab/core/runtime code using vocabConfig', async () => {
-    const vocabDir = path.join(tempDir, 'App.vocab');
+    await using tempDir = await createTempDir('vocab-vite-sync-');
+    const vocabDir = path.join(tempDir.path, 'App.vocab');
     await mkdir(vocabDir, { recursive: true });
     await writeFile(
       path.join(vocabDir, 'translations.json'),
@@ -51,7 +51,7 @@ describe('transformVocabFileSync', () => {
     const result = await transformVocabFileSync(
       'const translations = {}; export default translations;',
       indexFile,
-      { ...baseConfig, projectRoot: tempDir },
+      { ...baseConfig, projectRoot: tempDir.path },
     );
 
     expect(result).toBeDefined();
@@ -72,7 +72,8 @@ describe('transformVocabFileSync', () => {
   });
 
   it('preserves CJS exports when transforming a CJS vocab file', async () => {
-    const vocabDir = path.join(tempDir, 'Widget.vocab');
+    await using tempDir = await createTempDir('vocab-vite-sync-');
+    const vocabDir = path.join(tempDir.path, 'Widget.vocab');
     await mkdir(vocabDir, { recursive: true });
     await writeFile(
       path.join(vocabDir, 'translations.json'),
@@ -84,7 +85,7 @@ describe('transformVocabFileSync', () => {
       'exports.default = {};',
       indexFile,
       {
-        projectRoot: tempDir,
+        projectRoot: tempDir.path,
         devLanguage: 'en',
         languages: [{ name: 'en' }],
       },
@@ -99,14 +100,15 @@ describe('transformVocabFileSync', () => {
   });
 
   it('returns undefined when translations.json does not exist', async () => {
-    const vocabDir = path.join(tempDir, 'Precompiled.vocab');
+    await using tempDir = await createTempDir('vocab-vite-sync-');
+    const vocabDir = path.join(tempDir.path, 'Precompiled.vocab');
     await mkdir(vocabDir, { recursive: true });
 
     const indexFile = path.join(vocabDir, 'index.js');
     const result = await transformVocabFileSync(
       'export default {};',
       indexFile,
-      { ...baseConfig, projectRoot: tempDir },
+      { ...baseConfig, projectRoot: tempDir.path },
     );
 
     expect(result).toBeUndefined();

@@ -62,19 +62,19 @@ const buildFixture = async (
   );
 };
 
-describe('vite plugin', () => {
-  let tempDir: string | undefined;
+async function createTempDir(prefix: string) {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
 
+  return {
+    path: dir,
+    [Symbol.asyncDispose]: () => rm(dir, { recursive: true, force: true }),
+  };
+}
+
+describe('vite plugin', () => {
   beforeAll(async () => {
     await promisify(nodeExec)('pnpm compile', { cwd: fixtureDir });
   }, 60_000);
-
-  afterEach(async () => {
-    if (tempDir) {
-      await rm(tempDir, { recursive: true, force: true });
-      tempDir = undefined;
-    }
-  });
 
   it('should not include tree-shaken translations in language chunks', async () => {
     const chunks = await buildFixture('src/tree-shaking/entry.ts');
@@ -102,28 +102,28 @@ describe('vite plugin', () => {
   }, 60_000);
 
   it('should transform .vocab files in SSR builds using vocabConfig without emitting client preload chunks', async () => {
-    tempDir = await mkdtemp(join(tmpdir(), 'vocab-vite-ssr-'));
-    await mkdir(join(tempDir, 'src/App.vocab'), { recursive: true });
+    await using tempDir = await createTempDir('vocab-vite-ssr-');
+    await mkdir(join(tempDir.path, 'src/App.vocab'), { recursive: true });
     await writeFile(
-      join(tempDir, 'src/App.vocab/translations.json'),
+      join(tempDir.path, 'src/App.vocab/translations.json'),
       JSON.stringify({ greeting: { message: 'Hello' } }),
     );
     await writeFile(
-      join(tempDir, 'src/App.vocab/fr.translations.json'),
+      join(tempDir.path, 'src/App.vocab/fr.translations.json'),
       JSON.stringify({ greeting: { message: 'Bonjour' } }),
     );
     // Simulate a stale or differently-configured on-disk index.ts (e.g. a shared workspace package)
     await writeFile(
-      join(tempDir, 'src/App.vocab/index.ts'),
+      join(tempDir.path, 'src/App.vocab/index.ts'),
       `export default { stale: 'STALE_ON_DISK_VALUE' };`,
     );
     await writeFile(
-      join(tempDir, 'src/entry-server.ts'),
+      join(tempDir.path, 'src/entry-server.ts'),
       `import translations from './App.vocab';\nexport default translations;\n`,
     );
 
     const ssrVocabConfig: UserConfig = {
-      projectRoot: tempDir,
+      projectRoot: tempDir.path,
       devLanguage: 'en',
       languages: [
         { name: 'en' },
@@ -141,11 +141,14 @@ describe('vite plugin', () => {
       ],
     };
 
-    const chunks = await buildFixture(join(tempDir, 'src/entry-server.ts'), {
-      ssr: true,
-      root: tempDir,
-      vocabConfig: ssrVocabConfig,
-    });
+    const chunks = await buildFixture(
+      join(tempDir.path, 'src/entry-server.ts'),
+      {
+        ssr: true,
+        root: tempDir.path,
+        vocabConfig: ssrVocabConfig,
+      },
+    );
 
     expect(
       chunks.filter((chunk) => chunk.fileName.includes('-translations')),
@@ -160,56 +163,64 @@ describe('vite plugin', () => {
   }, 60_000);
 
   it('should leave precompiled .vocab files untouched in SSR builds when translations.json is absent', async () => {
-    tempDir = await mkdtemp(join(tmpdir(), 'vocab-vite-ssr-fallback-'));
-    await mkdir(join(tempDir, 'src/Precompiled.vocab'), { recursive: true });
+    await using tempDir = await createTempDir('vocab-vite-ssr-fallback-');
+    await mkdir(join(tempDir.path, 'src/Precompiled.vocab'), {
+      recursive: true,
+    });
     await writeFile(
-      join(tempDir, 'src/Precompiled.vocab/index.js'),
+      join(tempDir.path, 'src/Precompiled.vocab/index.js'),
       `export default { precompiled: 'PRECOMPILED_FALLBACK_VALUE' };`,
     );
     await writeFile(
-      join(tempDir, 'src/entry-server.ts'),
+      join(tempDir.path, 'src/entry-server.ts'),
       `import translations from './Precompiled.vocab';\nexport default translations;\n`,
     );
 
-    const chunks = await buildFixture(join(tempDir, 'src/entry-server.ts'), {
-      ssr: true,
-      root: tempDir,
-      vocabConfig: {
-        projectRoot: tempDir,
-        devLanguage: 'en',
-        languages: [{ name: 'en' }],
+    const chunks = await buildFixture(
+      join(tempDir.path, 'src/entry-server.ts'),
+      {
+        ssr: true,
+        root: tempDir.path,
+        vocabConfig: {
+          projectRoot: tempDir.path,
+          devLanguage: 'en',
+          languages: [{ name: 'en' }],
+        },
       },
-    });
+    );
 
     expect(chunks).toHaveLength(1);
     expect(chunks[0].code).toContain('PRECOMPILED_FALLBACK_VALUE');
   }, 60_000);
 
   it('should transform CJS .vocab files in SSR builds when translations.json is present', async () => {
-    tempDir = await mkdtemp(join(tmpdir(), 'vocab-vite-ssr-cjs-'));
-    await mkdir(join(tempDir, 'src/CjsPkg.vocab'), { recursive: true });
+    await using tempDir = await createTempDir('vocab-vite-ssr-cjs-');
+    await mkdir(join(tempDir.path, 'src/CjsPkg.vocab'), { recursive: true });
     await writeFile(
-      join(tempDir, 'src/CjsPkg.vocab/translations.json'),
+      join(tempDir.path, 'src/CjsPkg.vocab/translations.json'),
       JSON.stringify({ label: { message: 'From CJS JSON' } }),
     );
     await writeFile(
-      join(tempDir, 'src/CjsPkg.vocab/index.cjs'),
+      join(tempDir.path, 'src/CjsPkg.vocab/index.cjs'),
       `exports.default = { stale: 'STALE_CJS_VALUE' };`,
     );
     await writeFile(
-      join(tempDir, 'src/entry-server.ts'),
+      join(tempDir.path, 'src/entry-server.ts'),
       `import translations from './CjsPkg.vocab/index.cjs';\nexport default translations;\n`,
     );
 
-    const chunks = await buildFixture(join(tempDir, 'src/entry-server.ts'), {
-      ssr: true,
-      root: tempDir,
-      vocabConfig: {
-        projectRoot: tempDir,
-        devLanguage: 'en',
-        languages: [{ name: 'en' }],
+    const chunks = await buildFixture(
+      join(tempDir.path, 'src/entry-server.ts'),
+      {
+        ssr: true,
+        root: tempDir.path,
+        vocabConfig: {
+          projectRoot: tempDir.path,
+          devLanguage: 'en',
+          languages: [{ name: 'en' }],
+        },
       },
-    });
+    );
 
     expect(chunks).toHaveLength(1);
     expect(chunks[0].code).toContain('From CJS JSON');
@@ -217,38 +228,38 @@ describe('vite plugin', () => {
   }, 60_000);
 
   it('should transform both client and SSR environments in a single Vite builder pass', async () => {
-    tempDir = await mkdtemp(join(tmpdir(), 'vocab-vite-builder-'));
-    await mkdir(join(tempDir, 'src/Shared.vocab'), { recursive: true });
+    await using tempDir = await createTempDir('vocab-vite-builder-');
+    await mkdir(join(tempDir.path, 'src/Shared.vocab'), { recursive: true });
     await writeFile(
-      join(tempDir, 'src/Shared.vocab/translations.json'),
+      join(tempDir.path, 'src/Shared.vocab/translations.json'),
       JSON.stringify({ greeting: { message: 'Hello' } }),
     );
     await writeFile(
-      join(tempDir, 'src/Shared.vocab/fr.translations.json'),
+      join(tempDir.path, 'src/Shared.vocab/fr.translations.json'),
       JSON.stringify({ greeting: { message: 'Bonjour' } }),
     );
     await writeFile(
-      join(tempDir, 'src/Shared.vocab/index.ts'),
+      join(tempDir.path, 'src/Shared.vocab/index.ts'),
       `export default { stale: 'STALE_VALUE' };`,
     );
     await writeFile(
-      join(tempDir, 'src/entry-client.ts'),
+      join(tempDir.path, 'src/entry-client.ts'),
       `import translations from './Shared.vocab';\nexport const messages = translations.getLoadedMessages('en');\n`,
     );
     await writeFile(
-      join(tempDir, 'src/entry-server.ts'),
+      join(tempDir.path, 'src/entry-server.ts'),
       `import translations from './Shared.vocab';\nexport default translations;\n`,
     );
 
     const vocabConfig: UserConfig = {
-      projectRoot: tempDir,
+      projectRoot: tempDir.path,
       devLanguage: 'en',
       languages: [{ name: 'en' }, { name: 'fr' }],
     };
 
     const { vite } = await loadFixtureVite();
     const builder = await vite.createBuilder({
-      root: tempDir,
+      root: tempDir.path,
       configFile: false,
       logLevel: 'silent',
       plugins: [vitePluginVocab({ vocabConfig })],
@@ -266,7 +277,7 @@ describe('vite plugin', () => {
           build: {
             write: false,
             rollupOptions: {
-              input: join(tempDir, 'src/entry-client.ts'),
+              input: join(tempDir.path, 'src/entry-client.ts'),
             },
           },
         },
@@ -274,7 +285,7 @@ describe('vite plugin', () => {
           build: {
             write: false,
             rollupOptions: {
-              input: join(tempDir, 'src/entry-server.ts'),
+              input: join(tempDir.path, 'src/entry-server.ts'),
               external: ['@vocab/core/runtime'],
             },
           },
