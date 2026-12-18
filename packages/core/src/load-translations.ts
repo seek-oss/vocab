@@ -1,3 +1,4 @@
+import { realpathSync } from 'fs';
 import path from 'path';
 
 import { glob } from 'tinyglobby';
@@ -392,10 +393,33 @@ export async function loadAllTranslations(
 
   trace(`Found ${translationFiles.length} translation files`);
 
+  const rootDir = projectRoot || process.cwd();
+  const isInNodeModules = (filePath: string) =>
+    path.relative(rootDir, filePath).split(path.sep).includes('node_modules');
+  const orderedFiles = includeNodeModules
+    ? [...translationFiles].sort(
+        (a, b) => Number(isInNodeModules(a)) - Number(isInNodeModules(b)),
+      )
+    : translationFiles;
+
+  const seenRealPaths = new Set<string>();
   const loadedTranslations: LoadedTranslation[] = [];
   const keys = new Set<string>();
 
-  for (const translationFile of translationFiles) {
+  for (const translationFile of orderedFiles) {
+    let realPath = translationFile;
+    try {
+      realPath = realpathSync(translationFile);
+    } catch {
+      // Fall back to the globbed path if resolving the real path fails
+    }
+
+    if (seenRealPaths.has(realPath)) {
+      trace(`Skipping duplicate symlinked translation file ${translationFile}`);
+      continue;
+    }
+    seenRealPaths.add(realPath);
+
     const loadedTranslation = loadTranslation(
       { filePath: translationFile, fallbacks, withTags },
       config,

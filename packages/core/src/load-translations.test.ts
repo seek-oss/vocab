@@ -1,10 +1,12 @@
 import {
   getFallbackLanguageOrder,
   getLanguageHierarchy,
+  loadAllTranslations,
   loadAltLanguageFile,
   loadTranslation,
   mergeWithDevLanguageTranslation,
 } from './load-translations';
+import { createFixture } from 'fs-fixture';
 import path from 'path';
 
 describe('mergeWithDevLanguage', () => {
@@ -347,5 +349,54 @@ describe('loadTranslation', () => {
         `);
       });
     });
+  });
+});
+
+describe('loadAllTranslations', () => {
+  it('deduplicates multiple symlinks pointing to the same translation file', async () => {
+    await using fixture = await createFixture({
+      'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
+        heading: { message: 'Something went wrong', globalKey: 'errorHeading' },
+      }),
+      'apps/web/node_modules/pkg-a': ({ symlink }) =>
+        symlink('../../../packages/ui'),
+      'apps/web/node_modules/pkg-b': ({ symlink }) =>
+        symlink('../../../packages/ui'),
+    });
+
+    const translations = await loadAllTranslations(
+      { fallbacks: 'valid', includeNodeModules: true },
+      {
+        projectRoot: path.join(fixture.path, 'apps/web'),
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+      },
+    );
+
+    expect(translations).toHaveLength(1);
+    expect(translations[0].keys).toEqual(['heading']);
+  });
+
+  it('prefers the source path over a node_modules symlink to the same file', async () => {
+    await using fixture = await createFixture({
+      'src/App.vocab/translations.json': JSON.stringify({
+        greeting: { message: 'Hello' },
+      }),
+      'node_modules/self-pkg': ({ symlink }) => symlink('..'),
+    });
+
+    const translations = await loadAllTranslations(
+      { fallbacks: 'valid', includeNodeModules: true },
+      {
+        projectRoot: fixture.path,
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+      },
+    );
+
+    expect(translations).toHaveLength(1);
+    expect(translations[0].relativePath).toBe(
+      path.join('src', 'App.vocab', 'translations.json'),
+    );
   });
 });
