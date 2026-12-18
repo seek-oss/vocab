@@ -6,7 +6,7 @@ import {
   loadTranslation,
   mergeWithDevLanguageTranslation,
 } from './load-translations';
-import { createFixture, type FsFixture } from 'fs-fixture';
+import { createFixture } from 'fs-fixture';
 import path from 'path';
 
 describe('mergeWithDevLanguage', () => {
@@ -353,15 +353,8 @@ describe('loadTranslation', () => {
 });
 
 describe('loadAllTranslations', () => {
-  let fixture: FsFixture | undefined;
-
-  afterEach(async () => {
-    await fixture?.rm();
-    fixture = undefined;
-  });
-
   it('deduplicates multiple symlinks pointing to the same translation file', async () => {
-    fixture = await createFixture({
+    await using fixture = await createFixture({
       'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
         heading: { message: 'Something went wrong', globalKey: 'errorHeading' },
       }),
@@ -385,7 +378,7 @@ describe('loadAllTranslations', () => {
   });
 
   it('prefers the source path over a node_modules symlink to the same file', async () => {
-    fixture = await createFixture({
+    await using fixture = await createFixture({
       'src/App.vocab/translations.json': JSON.stringify({
         greeting: { message: 'Hello' },
       }),
