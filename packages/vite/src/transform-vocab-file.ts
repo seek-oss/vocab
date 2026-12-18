@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import {
   getDevLanguageFileFromTsFile,
   type LoadedTranslation,
@@ -30,6 +31,50 @@ function findExportNames(source: string, mode: 'cjs' | 'esm') {
   return exports;
 }
 
+const wrapExports = async (
+  code: string,
+  id: string,
+  runtimeModule: string,
+  translations: string,
+  cjsImportStyle: 'import' | 'require' = 'import',
+) => {
+  await esModuleLexer.init;
+  const esmExports = findExportNames(code, 'esm');
+  if (esmExports.length > 0) {
+    const exportName = esmExports[0];
+    trace(`Found ESM export '${exportName.n}' in ${id}`);
+
+    return /* ts */ `
+      import { createLanguage, createTranslationFile } from '${runtimeModule}';
+      ${translations}
+      export { translations as ${exportName.n} };
+    `;
+  }
+
+  // init needs to be called and waited upon
+  await cjsModuleLexer.init();
+
+  const cjsExports = findExportNames(code, 'cjs');
+  const hasEsModuleFlag = cjsExports.includes('__esModule');
+  const exportName = cjsExports.find((name) => name !== '__esModule');
+  trace(`Found CJS export '${exportName ?? 'module.exports'}' in ${id}`);
+
+  const runtimeImport =
+    cjsImportStyle === 'require'
+      ? `const { createLanguage, createTranslationFile } = require('${runtimeModule}');`
+      : `import { createLanguage, createTranslationFile } from '${runtimeModule}';`;
+
+  const exportStatement = exportName
+    ? `${hasEsModuleFlag ? `Object.defineProperty(exports, '__esModule', { value: true });\n    ` : ''}exports.${exportName} = translations;`
+    : 'module.exports = translations;';
+
+  return /* ts */ `
+    ${runtimeImport}
+    ${translations}
+    ${exportStatement}
+  `;
+};
+
 export const transformVocabFile = async (
   code: string,
   id: string,
@@ -39,8 +84,6 @@ export const transformVocabFile = async (
   getPreloadReference: (lang: string) => string,
 ) => {
   trace('Transforming vocab file', id);
-
-  let result = code;
 
   const devJsonFilePath = getDevLanguageFileFromTsFile(id);
 
@@ -65,31 +108,59 @@ export const transformVocabFile = async (
       });
   `;
 
-  await esModuleLexer.init;
-  const esmExports = findExportNames(code, 'esm');
-  if (esmExports.length > 0) {
-    const exportName = esmExports[0];
-    trace(`Found ESM export '${exportName.n}' in ${id}`);
-
-    result = /* ts */ `
-      import { createLanguage, createTranslationFile } from '@vocab/vite/runtime';
-      ${translations}
-      export { translations as ${exportName.n} };
-    `;
-  } else {
-    // init needs to be called and waited upon
-    await cjsModuleLexer.init();
-
-    const exportName = findExportNames(code, 'cjs')[0];
-    trace(`Found CJS export '${exportName}' in ${id}`);
-
-    result = /* ts */ `
-      import { createLanguage, createTranslationFile } from '@vocab/vite/runtime';
-      ${translations}
-      exports.${exportName} = translations;
-    `;
-  }
+  const result = await wrapExports(
+    code,
+    id,
+    '@vocab/vite/runtime',
+    translations,
+  );
   trace('Created translation file', result);
+
+  return result;
+};
+
+export const transformVocabFileSync = async (
+  code: string,
+  id: string,
+  config: UserConfig,
+): Promise<string | undefined> => {
+  const devJsonFilePath = getDevLanguageFileFromTsFile(id);
+
+  if (!existsSync(devJsonFilePath)) {
+    trace(
+      `No translation JSON found at ${devJsonFilePath}, skipping SSR transform for ${id}`,
+    );
+    return undefined;
+  }
+
+  trace('Transforming vocab file for SSR', id);
+
+  const loadedTranslation = loadTranslation(
+    { filePath: devJsonFilePath, fallbacks: 'all' },
+    config,
+  );
+
+  const translations = /* ts */ `
+    const translations = /*#__PURE__*/ createTranslationFile({
+      ${Object.keys(loadedTranslation.languages)
+        .map(
+          (lang) =>
+            `${JSON.stringify(lang)}: /*#__PURE__*/ createLanguage(${JSON.stringify(
+              getMessages(lang, loadedTranslation),
+            )})`,
+        )
+        .join(',\n')}
+      });
+  `;
+
+  const result = await wrapExports(
+    code,
+    id,
+    '@vocab/core/runtime',
+    translations,
+    'require',
+  );
+  trace('Created SSR translation file', result);
 
   return result;
 };
