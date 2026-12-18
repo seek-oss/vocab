@@ -1,5 +1,8 @@
+import path from 'path';
+import { createFixture } from 'fs-fixture';
+import { vi } from 'vitest';
 import type { LoadedTranslation, LanguageName } from '../types';
-import { findMissingKeys } from './index';
+import { findMissingKeys, validate } from './index';
 
 interface TestCase {
   loadedTranslation: LoadedTranslation;
@@ -64,3 +67,66 @@ test.each(testCases)(
     expect(result[1]).toMatchObject(missingKeys);
   },
 );
+
+describe('validate', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  it('validates additionalRoots and detects missing keys in them', async () => {
+    await using fixture = await createFixture({
+      'apps/web/src/App.vocab/translations.json': JSON.stringify({
+        greeting: { message: 'Hello' },
+      }),
+      'apps/web/src/App.vocab/fr.translations.json': JSON.stringify({
+        greeting: { message: 'Bonjour' },
+      }),
+      'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
+        heading: { message: 'Something went wrong' },
+      }),
+      'packages/ui/src/Error.vocab/fr.translations.json': JSON.stringify({}),
+    });
+
+    const valid = await validate({
+      projectRoot: path.join(fixture.path, 'apps/web'),
+      additionalRoots: ['../../packages/ui'],
+      devLanguage: 'en',
+      languages: [{ name: 'en' }, { name: 'fr' }],
+    });
+
+    expect(valid).toBe(false);
+  });
+
+  it('skips node_modules when includeNodeModules is false while still validating additionalRoots', async () => {
+    await using fixture = await createFixture({
+      'apps/web/src/App.vocab/translations.json': JSON.stringify({
+        greeting: { message: 'Hello' },
+      }),
+      'apps/web/src/App.vocab/fr.translations.json': JSON.stringify({
+        greeting: { message: 'Bonjour' },
+      }),
+      'apps/web/node_modules/some-dep/src/Dep.vocab/translations.json':
+        JSON.stringify({
+          missingInFr: { message: 'Dep message' },
+        }),
+      'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
+        heading: { message: 'Something went wrong' },
+      }),
+      'packages/ui/src/Error.vocab/fr.translations.json': JSON.stringify({
+        heading: { message: 'Erreur' },
+      }),
+    });
+
+    const config = {
+      projectRoot: path.join(fixture.path, 'apps/web'),
+      additionalRoots: ['../../packages/ui'],
+      devLanguage: 'en',
+      languages: [{ name: 'en' }, { name: 'fr' }],
+    };
+
+    expect(await validate(config)).toBe(false);
+    expect(
+      await validate({ ...config, validate: { includeNodeModules: false } }),
+    ).toBe(true);
+  });
+});

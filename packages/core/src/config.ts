@@ -45,10 +45,23 @@ const schema = {
   },
   translationsDirectorySuffix: { type: 'string', optional: true },
   projectRoot: { type: 'string', optional: true },
+  additionalRoots: {
+    type: 'array',
+    items: 'string',
+    optional: true,
+  },
   ignore: {
     type: 'array',
     items: 'string',
     optional: true,
+  },
+  validate: {
+    type: 'object',
+    strict: true,
+    optional: true,
+    props: {
+      includeNodeModules: { type: 'boolean', optional: true },
+    },
   },
 };
 const checkConfigFile = validator.compile(schema);

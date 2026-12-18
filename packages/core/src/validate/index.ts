@@ -44,7 +44,10 @@ export function findMissingKeys(
 
 export async function validate(config: UserConfig) {
   const allTranslations = await loadAllTranslations(
-    { fallbacks: 'valid', includeNodeModules: true },
+    {
+      fallbacks: 'valid',
+      includeNodeModules: config.validate?.includeNodeModules ?? true,
+    },
     config,
   );
 

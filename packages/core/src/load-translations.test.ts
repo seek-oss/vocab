@@ -1,10 +1,12 @@
 import {
   getFallbackLanguageOrder,
   getLanguageHierarchy,
+  loadAllTranslations,
   loadAltLanguageFile,
   loadTranslation,
   mergeWithDevLanguageTranslation,
 } from './load-translations';
+import { createFixture } from 'fs-fixture';
 import path from 'path';
 
 describe('mergeWithDevLanguage', () => {
@@ -347,5 +349,61 @@ describe('loadTranslation', () => {
         `);
       });
     });
+  });
+});
+
+describe('loadAllTranslations with additionalRoots', () => {
+  it('loads translations from projectRoot and additionalRoots without scanning node_modules inside additionalRoots', async () => {
+    await using fixture = await createFixture({
+      'apps/web/src/Error.vocab/translations.json': JSON.stringify({
+        heading: { message: 'App error' },
+      }),
+      'packages/ui/src/Error.vocab/translations.json': JSON.stringify({
+        heading: { message: 'Package error' },
+      }),
+      'packages/ui/node_modules/dev-pkg/src/Dev.vocab/translations.json':
+        JSON.stringify({
+          devOnly: { message: 'Should be ignored' },
+        }),
+    });
+
+    const translations = await loadAllTranslations(
+      { fallbacks: 'valid', includeNodeModules: true },
+      {
+        projectRoot: path.join(fixture.path, 'apps/web'),
+        additionalRoots: ['../../packages/ui'],
+        devLanguage: 'en',
+        languages: [{ name: 'en' }],
+      },
+    );
+
+    expect(translations).toHaveLength(2);
+    expect(translations.map((t) => t.languages.en.heading.message)).toEqual([
+      'App error',
+      'Package error',
+    ]);
+  });
+
+  it('detects duplicate globalKey across projectRoot and additionalRoots', async () => {
+    await using fixture = await createFixture({
+      'apps/web/src/App.vocab/translations.json': JSON.stringify({
+        greeting: { message: 'Hello', globalKey: 'sharedKey' },
+      }),
+      'packages/ui/src/Banner.vocab/translations.json': JSON.stringify({
+        title: { message: 'Banner', globalKey: 'sharedKey' },
+      }),
+    });
+
+    await expect(
+      loadAllTranslations(
+        { fallbacks: 'all', includeNodeModules: false },
+        {
+          projectRoot: path.join(fixture.path, 'apps/web'),
+          additionalRoots: [path.join(fixture.path, 'packages/ui')],
+          devLanguage: 'en',
+          languages: [{ name: 'en' }],
+        },
+      ),
+    ).rejects.toThrow(/Duplicate keys found.*sharedKey/);
   });
 });
