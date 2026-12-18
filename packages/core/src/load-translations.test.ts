@@ -6,7 +6,7 @@ import {
   loadTranslation,
   mergeWithDevLanguageTranslation,
 } from './load-translations';
-import { createFixture, type FsFixture } from 'fs-fixture';
+import { createFixture } from 'fs-fixture';
 import path from 'path';
 
 describe('mergeWithDevLanguage', () => {
@@ -353,15 +353,8 @@ describe('loadTranslation', () => {
 });
 
 describe('loadAllTranslations with additionalRoots', () => {
-  let fixture: FsFixture | undefined;
-
-  afterEach(async () => {
-    await fixture?.rm();
-    fixture = undefined;
-  });
-
   it('loads translations from projectRoot and additionalRoots without scanning node_modules inside additionalRoots', async () => {
-    fixture = await createFixture({
+    await using fixture = await createFixture({
       'apps/web/src/Error.vocab/translations.json': JSON.stringify({
         heading: { message: 'App error' },
       }),
@@ -392,7 +385,7 @@ describe('loadAllTranslations with additionalRoots', () => {
   });
 
   it('detects duplicate globalKey across projectRoot and additionalRoots', async () => {
-    fixture = await createFixture({
+    await using fixture = await createFixture({
       'apps/web/src/App.vocab/translations.json': JSON.stringify({
         greeting: { message: 'Hello', globalKey: 'sharedKey' },
       }),

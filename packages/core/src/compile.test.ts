@@ -1,5 +1,5 @@
-import { afterEach, describe, it } from 'vitest';
-import { createFixture, type FsFixture } from 'fs-fixture';
+import { describe, it } from 'vitest';
+import { createFixture } from 'fs-fixture';
 import { compile, isWatchPathIgnored } from './compile';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -302,20 +302,10 @@ describe.concurrent('compile', { retry: 2 }, () => {
 });
 
 describe('compile with additionalRoots', { retry: 2 }, () => {
-  let fixture: FsFixture | undefined;
-  let stopWatching: (() => Promise<void>) | undefined;
-
-  afterEach(async () => {
-    await stopWatching?.();
-    stopWatching = undefined;
-    await fixture?.rm();
-    fixture = undefined;
-  });
-
   it('should compile and watch translations in additionalRoots', async ({
     expect,
   }) => {
-    fixture = await createFixture({
+    await using fixture = await createFixture({
       'apps/web/src/App.vocab/translations.json': JSON.stringify({
         greeting: { message: 'Hello' },
       }),
@@ -324,7 +314,7 @@ describe('compile with additionalRoots', { retry: 2 }, () => {
       }),
     });
 
-    stopWatching = await compile(
+    const stopWatching = await compile(
       { watch: true },
       {
         ...baseConfig,
@@ -359,6 +349,7 @@ describe('compile with additionalRoots', { retry: 2 }, () => {
       'utf-8',
     );
     expect(updatedPkgIndex).toContain('Updated error heading');
+    await stopWatching?.();
   });
 });
 

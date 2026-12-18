@@ -1,5 +1,5 @@
 import path from 'path';
-import { createFixture, type FsFixture } from 'fs-fixture';
+import { createFixture } from 'fs-fixture';
 import { vi } from 'vitest';
 import type { LoadedTranslation, LanguageName } from '../types';
 import { findMissingKeys, validate } from './index';
@@ -69,20 +69,12 @@ test.each(testCases)(
 );
 
 describe('validate', () => {
-  let fixture: FsFixture | undefined;
-
   beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
-  afterEach(async () => {
-    await fixture?.rm();
-    fixture = undefined;
-    vi.restoreAllMocks();
-  });
-
   it('validates additionalRoots and detects missing keys in them', async () => {
-    fixture = await createFixture({
+    await using fixture = await createFixture({
       'apps/web/src/App.vocab/translations.json': JSON.stringify({
         greeting: { message: 'Hello' },
       }),
@@ -106,7 +98,7 @@ describe('validate', () => {
   });
 
   it('skips node_modules when includeNodeModules is false while still validating additionalRoots', async () => {
-    fixture = await createFixture({
+    await using fixture = await createFixture({
       'apps/web/src/App.vocab/translations.json': JSON.stringify({
         greeting: { message: 'Hello' },
       }),
